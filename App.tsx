@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Linking,
+  Platform,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -32,12 +33,13 @@ export default function App() {
   }, []);
 
   const toggleUnit = useCallback(() => {
+    if (!unitReady) return;
     setUnit((prev) => {
       const next: SpeedUnit = prev === 'kmh' ? 'mph' : 'kmh';
       AsyncStorage.setItem(UNIT_KEY, next).catch(() => undefined);
       return next;
     });
-  }, []);
+  }, [unitReady]);
 
   const speedText = formatSpeed(gps.speedMps, unit);
   const canRetry = gps.status === 'denied' || gps.status === 'unavailable' || gps.status === 'error';
@@ -46,6 +48,12 @@ export default function App() {
     Linking.openSettings().catch(() => setSettingsError(true));
   };
   const showStatus = gps.status !== 'active' || Boolean(gps.message);
+  const isWeb = Platform.OS === 'web';
+  const statusMessage = isWeb && gps.status === 'denied'
+    ? '브라우저 주소창의 사이트 설정에서 위치를 허용한 뒤 다시 확인해 주세요.'
+    : isWeb && gps.status === 'unavailable'
+      ? '현재 브라우저에서 위치를 사용할 수 없습니다. HTTPS 주소와 브라우저의 위치 지원 여부를 확인해 주세요.'
+      : gps.message ?? '측정 중…';
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -60,17 +68,19 @@ export default function App() {
           </Text>
           <Pressable
             onPress={toggleUnit}
+            disabled={!unitReady}
+            accessibilityState={{ disabled: !unitReady }}
             style={({ pressed }) => [styles.unitButton, pressed && styles.unitPressed]}
             accessibilityRole="button"
             accessibilityLabel={`속도 단위 변경. 현재 ${unitLabel(unit)}`}
           >
             <Text style={styles.unitText}>{unitLabel(unit)}</Text>
-            <Text style={styles.unitHint}>탭하여 전환</Text>
+            <Text style={styles.unitHint}>{unitReady ? '탭하여 전환' : '단위 불러오는 중…'}</Text>
           </Pressable>
         </View>
 
         {showStatus ? (
-          <Text accessibilityLiveRegion="polite" style={styles.status}>{gps.message ?? '측정 중…'}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.status}>{statusMessage}</Text>
         ) : (
           <Text style={styles.status}>
             {gps.accuracy != null
@@ -83,7 +93,7 @@ export default function App() {
             <Pressable accessibilityRole="button" style={styles.action} onPress={() => { setSettingsError(false); gps.retry(); }}>
               <Text style={styles.actionText}>다시 확인</Text>
             </Pressable>
-            {gps.status === 'denied' && (
+            {gps.status === 'denied' && !isWeb && (
               <Pressable accessibilityRole="button" style={styles.action} onPress={openSettings}>
                 <Text style={styles.actionText}>앱 설정 열기</Text>
               </Pressable>

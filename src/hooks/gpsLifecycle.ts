@@ -8,12 +8,13 @@ export type GpsSpeedState = {
 
 type Permission = { granted: boolean; canAskAgain: boolean };
 type Sample = { speed: number | null; accuracy: number | null };
+type WatchFailure = 'permission' | 'provider';
 type Subscription = { remove(): void };
 type Dependencies = {
   hasServices(): Promise<boolean>;
   getPermission(): Promise<Permission>;
   requestPermission(): Promise<Permission>;
-  watch(onSample: (sample: Sample) => void): Promise<Subscription>;
+  watch(onSample: (sample: Sample) => void, onFailure: (failure: WatchFailure) => void): Promise<Subscription>;
   publish(state: GpsSpeedState): void;
 };
 
@@ -78,6 +79,16 @@ export function createGpsLifecycle(deps: Dependencies) {
               accuracy: accuracy !== null && Number.isFinite(accuracy) && accuracy >= 0 ? accuracy : null,
               message: speedMps === null ? 'GPS 속도 신호를 찾는 중…' : null,
             });
+          }, failure => {
+            if (!current()) return;
+            if (failure === 'permission') {
+              invalidate();
+              status('denied', '위치 권한이 필요합니다. 다시 확인하거나 기기 설정에서 허용해 주세요.');
+            } else {
+              // A browser can deliver a new good sample after a temporary provider error.
+              // In the meantime, do not present the old speed as current.
+              status('error', 'GPS 신호를 받지 못했습니다. 연결을 확인하거나 다시 확인해 주세요.');
+            }
           });
           if (current()) watcher = next;
           else next.remove();

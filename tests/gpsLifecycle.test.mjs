@@ -11,7 +11,7 @@ function probe() {
     hasServices: async () => enabled,
     getPermission: async () => ({ granted, canAskAgain: true }),
     requestPermission: async () => { prompts++; return { granted, canAskAgain: true }; },
-    watch: emit => new Promise(resolve => watches.push({ emit, ready: () => resolve({ remove: () => removed++ }) })),
+    watch: (emit, fail) => new Promise(resolve => watches.push({ emit, fail, ready: () => resolve({ remove: () => removed++ }) })),
     publish: state => states.push(state),
   });
   return { lifecycle, watches, states, enable: val => { enabled = val; }, grant: () => { granted = true; },
@@ -111,4 +111,46 @@ test('background clears active speed before ignoring a late callback', async () 
   assert.equal(p.latest().status, 'waiting');
   assert.deepEqual(p.counts(), [0, 1]);
   p.lifecycle.dispose();
+});
+
+test('transient web provider failure clears stale speed and later samples recover', async () => {
+  const p = probe();
+  p.grant();
+  p.lifecycle.foreground();
+  await flush();
+  const watcher = p.watches[0];
+  watcher.ready();
+  await flush();
+  watcher.emit({ speed: 10, accuracy: 6 });
+  watcher.fail('provider');
+  assert.equal(p.latest().status, 'error');
+  assert.equal(p.latest().speedMps, null);
+  assert.equal(p.latest().accuracy, null);
+  assert.deepEqual(p.counts(), [0, 0]);
+  watcher.emit({ speed: 0, accuracy: 5 });
+  assert.equal(p.latest().status, 'active');
+  assert.equal(p.latest().speedMps, 0);
+  p.lifecycle.dispose();
+});
+
+test('revoked web permission invalidates even a late-created watcher', async () => {
+  const p = probe();
+  p.grant();
+  p.lifecycle.foreground();
+  await flush();
+  const watcher = p.watches[0];
+  watcher.fail('permission');
+  watcher.emit({ speed: 99, accuracy: 5 });
+  assert.equal(p.latest().status, 'denied');
+  assert.equal(p.latest().speedMps, null);
+  watcher.ready();
+  await flush();
+  assert.deepEqual(p.counts(), [0, 1]);
+  p.lifecycle.retry();
+  await flush();
+  assert.equal(p.watches.length, 2);
+  p.lifecycle.dispose();
+  p.watches[1].ready();
+  await flush();
+  assert.deepEqual(p.counts(), [0, 2]);
 });

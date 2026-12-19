@@ -9,17 +9,21 @@ export function useGpsSpeed() {
 
   useEffect(() => {
     const lifecycle = createGpsLifecycle({
-      hasServices: Location.hasServicesEnabledAsync,
+      hasServices: () => Platform.OS === 'web'
+        ? Promise.resolve(typeof navigator.geolocation?.watchPosition === 'function')
+        : Location.hasServicesEnabledAsync(),
       getPermission: Location.getForegroundPermissionsAsync,
       requestPermission: Location.requestForegroundPermissionsAsync,
-      watch: onSample => {
+      watch: (onSample, onFailure) => {
         if (Platform.OS === 'web') {
           // Browser watch IDs are independent of Expo's native subscription counter.
           // Keep the actual ID so the browser tears down the same watch it created.
           const geolocation = navigator.geolocation;
           const browserWatchId = geolocation.watchPosition(({ coords }) => {
             onSample({ speed: coords.speed, accuracy: coords.accuracy });
-          }, undefined, { enableHighAccuracy: true });
+          }, error => {
+            onFailure(error.code === error.PERMISSION_DENIED ? 'permission' : 'provider');
+          }, { enableHighAccuracy: true, timeout: 15_000 });
           return Promise.resolve({ remove: () => geolocation.clearWatch(browserWatchId) });
         }
         return Location.watchPositionAsync({
