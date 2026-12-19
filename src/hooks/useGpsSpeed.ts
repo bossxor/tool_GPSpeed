@@ -12,12 +12,23 @@ export function useGpsSpeed() {
       hasServices: Location.hasServicesEnabledAsync,
       getPermission: Location.getForegroundPermissionsAsync,
       requestPermission: Location.requestForegroundPermissionsAsync,
-      watch: onSample => Location.watchPositionAsync({
-        accuracy: Location.Accuracy.BestForNavigation,
-        timeInterval: 500,
-        distanceInterval: 0,
-        ...(Platform.OS === 'android' ? { mayShowUserSettingsDialog: false } : {}),
-      }, ({ coords }) => onSample({ speed: coords.speed, accuracy: coords.accuracy })),
+      watch: onSample => {
+        if (Platform.OS === 'web') {
+          // Browser watch IDs are independent of Expo's native subscription counter.
+          // Keep the actual ID so the browser tears down the same watch it created.
+          const geolocation = navigator.geolocation;
+          const browserWatchId = geolocation.watchPosition(({ coords }) => {
+            onSample({ speed: coords.speed, accuracy: coords.accuracy });
+          }, undefined, { enableHighAccuracy: true });
+          return Promise.resolve({ remove: () => geolocation.clearWatch(browserWatchId) });
+        }
+        return Location.watchPositionAsync({
+          accuracy: Location.Accuracy.BestForNavigation,
+          timeInterval: 500,
+          distanceInterval: 0,
+          ...(Platform.OS === 'android' ? { mayShowUserSettingsDialog: false } : {}),
+        }, ({ coords }) => onSample({ speed: coords.speed, accuracy: coords.accuracy }));
+      },
       publish: setState,
     });
     lifecycleRef.current = lifecycle;
