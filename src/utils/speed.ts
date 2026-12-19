@@ -9,7 +9,7 @@ export function convertSpeed(metersPerSecond: number, unit: SpeedUnit): number {
 }
 
 export function formatSpeed(metersPerSecond: number | null, unit: SpeedUnit): string {
-  if (metersPerSecond == null || Number.isNaN(metersPerSecond) || metersPerSecond < 0) {
+  if (metersPerSecond == null || !Number.isFinite(metersPerSecond) || metersPerSecond < 0) {
     return '--';
   }
   return convertSpeed(metersPerSecond, unit).toFixed(1);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Linking,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -15,6 +16,7 @@ const UNIT_KEY = 'gpspeed.unit';
 
 export default function App() {
   const gps = useGpsSpeed();
+  const [settingsError, setSettingsError] = useState(false);
   const [unit, setUnit] = useState<SpeedUnit>('kmh');
   const [unitReady, setUnitReady] = useState(false);
 
@@ -25,6 +27,7 @@ export default function App() {
           setUnit(saved);
         }
       })
+      .catch(() => undefined)
       .finally(() => setUnitReady(true));
   }, []);
 
@@ -37,6 +40,11 @@ export default function App() {
   }, []);
 
   const speedText = formatSpeed(gps.speedMps, unit);
+  const canRetry = gps.status === 'denied' || gps.status === 'unavailable' || gps.status === 'error';
+  const openSettings = () => {
+    setSettingsError(false);
+    Linking.openSettings().catch(() => setSettingsError(true));
+  };
   const showStatus = gps.status !== 'active' || Boolean(gps.message);
 
   return (
@@ -47,14 +55,14 @@ export default function App() {
         <Text style={styles.caption}>GPS 현재 속도</Text>
 
         <View style={styles.speedBlock}>
-          <Text style={styles.speedValue} accessibilityLabel={`속도 ${speedText}`}>
+          <Text style={styles.speedValue} accessibilityLabel={unitReady && gps.speedMps !== null ? `속도 ${speedText} ${unitLabel(unit)}` : '속도 측정 대기'}>
             {unitReady ? speedText : '--'}
           </Text>
           <Pressable
             onPress={toggleUnit}
             style={({ pressed }) => [styles.unitButton, pressed && styles.unitPressed]}
             accessibilityRole="button"
-            accessibilityLabel="속도 단위 변경"
+            accessibilityLabel={`속도 단위 변경. 현재 ${unitLabel(unit)}`}
           >
             <Text style={styles.unitText}>{unitLabel(unit)}</Text>
             <Text style={styles.unitHint}>탭하여 전환</Text>
@@ -62,7 +70,7 @@ export default function App() {
         </View>
 
         {showStatus ? (
-          <Text style={styles.status}>{gps.message ?? '측정 중…'}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.status}>{gps.message ?? '측정 중…'}</Text>
         ) : (
           <Text style={styles.status}>
             {gps.accuracy != null
@@ -70,12 +78,30 @@ export default function App() {
               : 'GPS 연결됨'}
           </Text>
         )}
+        {canRetry && (
+          <View style={styles.actions}>
+            <Pressable accessibilityRole="button" style={styles.action} onPress={() => { setSettingsError(false); gps.retry(); }}>
+              <Text style={styles.actionText}>다시 확인</Text>
+            </Pressable>
+            {gps.status === 'denied' && (
+              <Pressable accessibilityRole="button" style={styles.action} onPress={openSettings}>
+                <Text style={styles.actionText}>앱 설정 열기</Text>
+              </Pressable>
+            )}
+            {gps.status === 'denied' && settingsError && (
+              <Text accessibilityLiveRegion="polite" style={styles.status}>설정을 열지 못했습니다. 기기 설정에서 GPSpeed 위치 권한을 허용해 주세요.</Text>
+            )}
+          </View>
+        )}
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  actions: { alignItems: 'center', marginTop: 8 },
+  action: { minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' },
+  actionText: { color: '#BAE6FD', fontSize: 16, fontWeight: '600' },
   safe: {
     flex: 1,
     backgroundColor: '#0B1220',
