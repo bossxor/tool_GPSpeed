@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Location from 'expo-location';
 
@@ -24,14 +24,15 @@ export function useGpsSpeed(): GpsSpeedState {
     accuracy: null,
     message: '위치 권한을 요청하는 중…',
   });
-  const subscriptionRef = useRef<Location.LocationSubscription | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    let subscription: Location.LocationSubscription | null = null;
 
     async function start() {
       try {
         const servicesEnabled = await Location.hasServicesEnabledAsync();
+        if (cancelled) return;
         if (!servicesEnabled) {
           if (!cancelled) {
             setState({
@@ -45,6 +46,7 @@ export function useGpsSpeed(): GpsSpeedState {
         }
 
         const { status } = await Location.requestForegroundPermissionsAsync();
+        if (cancelled) return;
         if (status !== Location.PermissionStatus.GRANTED) {
           if (!cancelled) {
             setState({
@@ -66,7 +68,7 @@ export function useGpsSpeed(): GpsSpeedState {
           });
         }
 
-        subscriptionRef.current = await Location.watchPositionAsync(
+        const watcher = await Location.watchPositionAsync(
           {
             accuracy: Location.Accuracy.BestForNavigation,
             timeInterval: 500,
@@ -79,16 +81,18 @@ export function useGpsSpeed(): GpsSpeedState {
             if (cancelled) return;
             const raw = location.coords.speed;
             const speedMps =
-              raw == null || Number.isNaN(raw) || raw < 0 ? 0 : raw;
+              raw == null || !Number.isFinite(raw) || raw < 0 ? null : raw;
 
             setState({
-              status: 'active',
+              status: speedMps === null ? 'waiting' : 'active',
               speedMps,
               accuracy: location.coords.accuracy,
-              message: null,
+              message: speedMps === null ? 'GPS 속도 신호를 찾는 중…' : null,
             });
           },
         );
+        if (cancelled) watcher.remove();
+        else subscription = watcher;
       } catch (error) {
         if (!cancelled) {
           const message =
@@ -107,8 +111,8 @@ export function useGpsSpeed(): GpsSpeedState {
 
     return () => {
       cancelled = true;
-      subscriptionRef.current?.remove();
-      subscriptionRef.current = null;
+      subscription?.remove();
+      subscription = null;
     };
   }, []);
 
