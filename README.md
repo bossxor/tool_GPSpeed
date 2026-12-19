@@ -6,8 +6,8 @@ GPS로 **현재 속도**를 보여주는 앱입니다. 안드로이드는 네이
 
 | 플랫폼 | 링크 |
 |--------|------|
-| **Android APK** | [최신 APK 다운로드](https://github.com/bossxor/GPSpeed/releases/latest) |
-| **iPhone / 웹** | [https://bossxor.github.io/GPSpeed/](https://bossxor.github.io/GPSpeed/) |
+| **Android APK** | [최신 APK 다운로드](https://github.com/bossxor/tool_GPSpeed/releases/latest) |
+| **iPhone / 웹** | [https://bossxor.github.io/tool_GPSpeed/](https://bossxor.github.io/tool_GPSpeed/) |
 
 - Android: Releases에서 `GPSpeed.apk` 설치 후 위치 권한 허용
 - iPhone: Safari로 위 웹 주소를 열고 위치 권한 허용 (HTTPS라 GPS 사용 가능)
