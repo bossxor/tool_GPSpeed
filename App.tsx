@@ -4,6 +4,7 @@ import {
   Platform,
   Pressable,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -58,52 +59,54 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
-      <View style={styles.container}>
-        <Text style={styles.brand}>GPSpeed</Text>
-        <Text style={styles.caption}>GPS 현재 속도</Text>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <Text accessibilityRole="header" style={styles.brand}>GPSpeed</Text>
+        <View style={styles.container}>
+          <Text style={styles.caption}>GPS 현재 속도</Text>
 
-        <View style={styles.speedBlock}>
-          <Text style={styles.speedValue} accessibilityLabel={unitReady && gps.speedMps !== null ? `속도 ${speedText} ${unitLabel(unit)}` : '속도 측정 대기'}>
-            {unitReady ? speedText : '--'}
-          </Text>
-          <Pressable
-            onPress={toggleUnit}
-            disabled={!unitReady}
-            accessibilityState={{ disabled: !unitReady }}
-            style={({ pressed }) => [styles.unitButton, pressed && styles.unitPressed]}
-            accessibilityRole="button"
-            accessibilityLabel={`속도 단위 변경. 현재 ${unitLabel(unit)}`}
-          >
-            <Text style={styles.unitText}>{unitLabel(unit)}</Text>
-            <Text style={styles.unitHint}>{unitReady ? '탭하여 전환' : '단위 불러오는 중…'}</Text>
-          </Pressable>
-        </View>
-
-        {showStatus ? (
-          <Text accessibilityLiveRegion="polite" style={styles.status}>{statusMessage}</Text>
-        ) : (
-          <Text style={styles.status}>
-            {gps.accuracy != null
-              ? `정확도 ±${Math.round(gps.accuracy)} m`
-              : 'GPS 연결됨'}
-          </Text>
-        )}
-        {canRetry && (
-          <View style={styles.actions}>
-            <Pressable accessibilityRole="button" style={styles.action} onPress={() => { setSettingsError(false); gps.retry(); }}>
-              <Text style={styles.actionText}>다시 확인</Text>
+          <View style={styles.speedBlock}>
+            <Text style={styles.speedValue} accessibilityLabel={unitReady && gps.speedMps !== null ? `속도 ${speedText} ${unitLabel(unit)}` : '속도 측정 대기'}>
+              {unitReady ? speedText : '--'}
+            </Text>
+            <Pressable
+              onPress={toggleUnit}
+              disabled={!unitReady}
+              accessibilityState={{ disabled: !unitReady }}
+              style={({ pressed }) => [styles.unitButton, pressed && styles.unitPressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`속도 단위 변경. 현재 ${unitLabel(unit)}`}
+            >
+              <Text style={styles.unitText}>{unitLabel(unit)}</Text>
+              <Text style={styles.unitHint}>{unitReady ? '탭하여 전환' : '단위 불러오는 중…'}</Text>
             </Pressable>
-            {gps.status === 'denied' && !isWeb && (
-              <Pressable accessibilityRole="button" style={styles.action} onPress={openSettings}>
-                <Text style={styles.actionText}>앱 설정 열기</Text>
-              </Pressable>
-            )}
-            {gps.status === 'denied' && settingsError && (
-              <Text accessibilityLiveRegion="polite" style={styles.status}>설정을 열지 못했습니다. 기기 설정에서 GPSpeed 위치 권한을 허용해 주세요.</Text>
-            )}
           </View>
-        )}
-      </View>
+
+          {showStatus ? (
+            <Text accessibilityLiveRegion="polite" style={styles.status}>{statusMessage}</Text>
+          ) : (
+            <Text style={styles.status}>
+              {gps.accuracy != null
+                ? `정확도 ±${Math.round(gps.accuracy)} m`
+                : 'GPS 연결됨'}
+            </Text>
+          )}
+          {canRetry && (
+            <View style={styles.actions}>
+              <Pressable accessibilityRole="button" style={styles.action} onPress={() => { setSettingsError(false); gps.retry(); }}>
+                <Text style={styles.actionText}>다시 확인</Text>
+              </Pressable>
+              {gps.status === 'denied' && !isWeb && (
+                <Pressable accessibilityRole="button" style={styles.action} onPress={openSettings}>
+                  <Text style={styles.actionText}>앱 설정 열기</Text>
+                </Pressable>
+              )}
+              {gps.status === 'denied' && settingsError && (
+                <Text accessibilityLiveRegion="polite" style={styles.status}>설정을 열지 못했습니다. 기기 설정에서 GPSpeed 위치 권한을 허용해 주세요.</Text>
+              )}
+            </View>
+          )}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -116,15 +119,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#0B1220',
   },
+  scrollContent: { flexGrow: 1 },
   container: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
+    paddingVertical: 24,
   },
   brand: {
-    position: 'absolute',
-    top: 28,
+    alignSelf: 'center',
+    marginTop: 28,
     fontSize: 22,
     fontWeight: '700',
     letterSpacing: 1.2,
