@@ -79,3 +79,36 @@ test('retry after enabling location services starts exactly one watcher', async 
   await flush();
   p.lifecycle.dispose();
 });
+
+test('canceling Settings preserves denial without a new prompt or subscription', async () => {
+  const p = probe();
+  p.lifecycle.foreground(true);
+  await flush();
+  assert.equal(p.latest().status, 'denied');
+  p.lifecycle.background();
+  p.lifecycle.foreground();
+  p.lifecycle.foreground();
+  await flush();
+  assert.equal(p.latest().status, 'denied');
+  assert.equal(p.watches.length, 0);
+  assert.deepEqual(p.counts(), [1, 0]);
+  p.lifecycle.dispose();
+});
+
+test('background clears active speed before ignoring a late callback', async () => {
+  const p = probe();
+  p.grant();
+  p.lifecycle.foreground();
+  await flush();
+  const current = p.watches[0];
+  current.ready();
+  await flush();
+  current.emit({ speed: 8, accuracy: 5 });
+  assert.equal(p.latest().speedMps, 8);
+  p.lifecycle.background();
+  current.emit({ speed: 100, accuracy: 2 });
+  assert.equal(p.latest().speedMps, null);
+  assert.equal(p.latest().status, 'waiting');
+  assert.deepEqual(p.counts(), [0, 1]);
+  p.lifecycle.dispose();
+});
