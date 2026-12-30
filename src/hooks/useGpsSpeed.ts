@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import { checkingState, createGpsLifecycle } from './gpsLifecycle';
+import { watchNativeGps } from './nativeGpsWatch';
 
 export function useGpsSpeed() {
   const [state, setState] = useState(checkingState);
@@ -26,12 +27,16 @@ export function useGpsSpeed() {
           }, { enableHighAccuracy: true, timeout: 15_000 });
           return Promise.resolve({ remove: () => geolocation.clearWatch(browserWatchId) });
         }
-        return Location.watchPositionAsync({
-          accuracy: Location.Accuracy.BestForNavigation,
-          timeInterval: 500,
-          distanceInterval: 0,
-          ...(Platform.OS === 'android' ? { mayShowUserSettingsDialog: false } : {}),
-        }, ({ coords }) => onSample({ speed: coords.speed, accuracy: coords.accuracy }));
+        return watchNativeGps(
+          (sample, failure) => Location.watchPositionAsync({
+            accuracy: Location.Accuracy.BestForNavigation,
+            timeInterval: 500,
+            distanceInterval: 0,
+            ...(Platform.OS === 'android' ? { mayShowUserSettingsDialog: false } : {}),
+          }, sample, failure),
+          onSample,
+          onFailure,
+        );
       },
       publish: setState,
     });
